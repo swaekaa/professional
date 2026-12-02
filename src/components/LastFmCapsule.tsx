@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Disc3 } from 'lucide-react';
+import { personal } from '../data/portfolio';
 
 interface TrackInfo {
   name: string;
@@ -10,66 +11,129 @@ interface TrackInfo {
   nowPlaying: boolean;
 }
 
-const FALLBACK_TRACK: TrackInfo = {
-  name: 'Wasting Angels (with The Kid LAROI)',
-  artist: 'Post Malone',
-  album: 'Twelve Carat Toothache',
-  image: 'https://lastfm-img.freetls.fastly.net/i/u/64s/d897b8b9afe75c015ae753ff914f9021.jpg',
-  url: 'https://www.last.fm/music/Post+Malone/_/Wasting+Angels+(with+The+Kid+LAROI)',
-  nowPlaying: false,
-};
+interface LastFmImage {
+  '#text'?: string;
+  size?: string;
+}
 
-const LASTFM_USER = 'moanturtle';
-const API_KEY = 'b25b959554ed76058ac220b7b2e0a026';
+interface RawLastFmTrack {
+  name?: string;
+  url?: string;
+  album?: { '#text'?: string };
+  artist?: { '#text'?: string; name?: string };
+  image?: LastFmImage[];
+  '@attr'?: { nowplaying?: string };
+}
+
+const LASTFM_USER = personal.lastfmUsername || 'moanturtle';
+const PROFILE_URL = personal.lastfm || `https://www.last.fm/user/${LASTFM_USER}`;
+const CUSTOM_API_KEY = import.meta.env.VITE_LASTFM_API_KEY as string | undefined;
+
+function parseRawTrack(raw: RawLastFmTrack | null | undefined): TrackInfo | null {
+  if (!raw || !raw.name) return null;
+
+  const imageObj = Array.isArray(raw.image)
+    ? raw.image.find((i) => i.size === 'medium') ||
+      raw.image.find((i) => i.size === 'large') ||
+      raw.image[0]
+    : null;
+
+  const rawImage = imageObj?.['#text'] || '';
+  const image = rawImage.includes('2a96cbd8b46e442fc41c2b86b821562f') ? '' : rawImage;
+
+  return {
+    name: raw.name,
+    artist: raw.artist?.['#text'] || raw.artist?.name || 'Unknown Artist',
+    album: raw.album?.['#text'] || '',
+    image,
+    url: raw.url || PROFILE_URL,
+    nowPlaying: raw['@attr']?.nowplaying === 'true',
+  };
+}
 
 export default function LastFmCapsule() {
-  const [track, setTrack] = useState<TrackInfo>(FALLBACK_TRACK);
+  const [track, setTrack] = useState<TrackInfo | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
 
-    const fetchRecentTrack = async () => {
+    const fetchFromProxy = async (): Promise<TrackInfo | null> => {
       try {
         const res = await fetch(
-          `https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=${LASTFM_USER}&api_key=${API_KEY}&format=json&limit=1`,
-          { signal: AbortSignal.timeout(6000) }
+          `https://lastfm-last-played.biancarosa.com.br/${encodeURIComponent(LASTFM_USER)}/latest-song`,
+          { cache: 'no-store', signal: AbortSignal.timeout(6000) }
         );
-        if (!res.ok) return;
+        if (!res.ok) return null;
         const data = await res.json();
-        if (cancelled) return;
+        return parseRawTrack(data?.track);
+      } catch {
+        return null;
+      }
+    };
 
-        const raw = Array.isArray(data.recenttracks?.track)
+    const fetchFromOfficialApi = async (): Promise<TrackInfo | null> => {
+      if (!CUSTOM_API_KEY) return null;
+      try {
+        const res = await fetch(
+          `https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=${encodeURIComponent(
+            LASTFM_USER
+          )}&api_key=${encodeURIComponent(CUSTOM_API_KEY)}&format=json&limit=1`,
+          { cache: 'no-store', signal: AbortSignal.timeout(6000) }
+        );
+        if (!res.ok) return null;
+        const data = await res.json();
+        const raw = Array.isArray(data?.recenttracks?.track)
           ? data.recenttracks.track[0]
-          : data.recenttracks?.track;
+          : data?.recenttracks?.track;
+        return parseRawTrack(raw);
+      } catch {
+        return null;
+      }
+    };
 
-        if (raw && raw.name) {
-          const imageObj = Array.isArray(raw.image)
-            ? raw.image.find((i: { size: string }) => i.size === 'medium') || raw.image[0]
-            : null;
-
-          setTrack({
-            name: raw.name,
-            artist: raw.artist?.['#text'] || raw.artist?.name || 'Unknown Artist',
-            album: raw.album?.['#text'] || '',
-            image: imageObj?.['#text'] || '',
-            url: raw.url || `https://www.last.fm/user/${LASTFM_USER}`,
-            nowPlaying: raw['@attr']?.nowplaying === 'true',
-          });
+    const fetchRecentTrack = async () => {
+      try {
+        const parsed = (await fetchFromProxy()) || (await fetchFromOfficialApi());
+        if (!cancelled && parsed) {
+          setTrack(parsed);
         }
       } catch {
-        // Silently retain current/fallback track
+        // Keep last loaded track on transient network errors
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     };
 
     fetchRecentTrack();
 
-    // Poll every 25 seconds for new scrobbles
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchRecentTrack();
+      }
+    };
+
+    // Poll every 25 seconds for new scrobbles and refresh when returning to tab
     const interval = window.setInterval(fetchRecentTrack, 25000);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       cancelled = true;
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
+
+  const displayTrack: TrackInfo = track ?? {
+    name: isLoading ? 'Syncing Last.fm...' : `Last.fm · @${LASTFM_USER}`,
+    artist: isLoading ? LASTFM_USER : 'View scrobbles',
+    album: '',
+    image: '',
+    url: PROFILE_URL,
+    nowPlaying: false,
+  };
 
   return (
     <>
@@ -79,43 +143,52 @@ export default function LastFmCapsule() {
         className="hidden md:block fixed top-4 right-6 z-40 select-none animate-fade-in"
       >
         <a
-          href={track.url}
+          href={displayTrack.url}
           target="_blank"
           rel="noopener noreferrer"
-          data-music={track.nowPlaying ? 'now playing' : 'recent song'}
-          title={`${track.name} by ${track.artist} on Last.fm`}
+          data-music={displayTrack.nowPlaying ? 'now playing' : 'recent song'}
+          title={
+            track
+              ? `${displayTrack.name} by ${displayTrack.artist} on Last.fm`
+              : `Last.fm profile (@${LASTFM_USER})`
+          }
           className="group flex items-center gap-2 h-8 pl-1.5 pr-3 max-w-[340px] rounded-full bg-[#090909]/90 hover:bg-[#121212] border border-[#222222] hover:border-[#383838] backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.6)] transition-all duration-200 cursor-pointer"
           onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--accent)')}
           onMouseLeave={(e) => (e.currentTarget.style.borderColor = '#222222')}
         >
           {/* Album Art / Spinning Vinyl Thumbnail */}
           <div className="relative w-5 h-5 rounded-full overflow-hidden shrink-0 border border-[#2A2A2A] bg-[#141414] flex items-center justify-center">
-            {track.image ? (
+            {displayTrack.image ? (
               <img
-                src={track.image}
-                alt={track.album || track.name}
+                src={displayTrack.image}
+                alt={displayTrack.album || displayTrack.name}
                 referrerPolicy="no-referrer"
                 className={`w-full h-full object-cover ${
-                  track.nowPlaying ? 'animate-[spin_8s_linear_infinite]' : ''
+                  displayTrack.nowPlaying ? 'animate-[spin_8s_linear_infinite]' : ''
                 }`}
               />
             ) : (
-              <Disc3 size={11} className="text-[#AAAAAA] group-hover:text-white transition-colors" />
+              <Disc3
+                size={11}
+                className={`text-[#AAAAAA] group-hover:text-white transition-colors ${
+                  isLoading ? 'animate-spin' : ''
+                }`}
+              />
             )}
           </div>
 
           {/* Track Title and Artist (Truncated) */}
           <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
             <span className="text-[11.5px] font-semibold text-white truncate leading-none group-hover:text-white transition-colors">
-              {track.name}
+              {displayTrack.name}
             </span>
             <span className="text-[10.5px] text-[#AAAAAA] truncate font-normal leading-none shrink-0 max-w-[130px]">
-              · {track.artist}
+              · {displayTrack.artist}
             </span>
           </div>
 
           {/* Status Indicator */}
-          {track.nowPlaying ? (
+          {displayTrack.nowPlaying ? (
             <div className="flex items-end gap-[1.5px] h-2.5 w-2.5 shrink-0 ml-0.5" title="Now Playing">
               <span
                 className="w-[2px] rounded-full animate-music-bar-1"
@@ -137,7 +210,7 @@ export default function LastFmCapsule() {
                 style={{ backgroundColor: 'var(--accent)' }}
               />
               <span className="font-mono text-[9px] text-[#888888] group-hover:text-[#CCCCCC] uppercase tracking-wider transition-colors">
-                recent
+                {isLoading ? 'sync' : track ? 'recent' : 'last.fm'}
               </span>
             </div>
           )}
@@ -147,36 +220,40 @@ export default function LastFmCapsule() {
       {/* Mobile Inline Capsule: cleanly nested without header overlap */}
       <div className="md:hidden pt-3 pb-1 flex justify-center select-none animate-fade-in">
         <a
-          href={track.url}
+          href={displayTrack.url}
           target="_blank"
           rel="noopener noreferrer"
-          data-music={track.nowPlaying ? 'now playing' : 'recent song'}
-          title={`${track.name} by ${track.artist} on Last.fm`}
+          data-music={displayTrack.nowPlaying ? 'now playing' : 'recent song'}
+          title={
+            track
+              ? `${displayTrack.name} by ${displayTrack.artist} on Last.fm`
+              : `Last.fm profile (@${LASTFM_USER})`
+          }
           className="group flex items-center gap-2 h-7 pl-1.5 pr-3 max-w-[300px] rounded-full bg-[#0C0C0C] border border-[#222222] shadow-sm transition-all cursor-pointer"
         >
           <div className="relative w-4.5 h-4.5 rounded-full overflow-hidden shrink-0 border border-[#2A2A2A] bg-[#141414] flex items-center justify-center">
-            {track.image ? (
+            {displayTrack.image ? (
               <img
-                src={track.image}
-                alt={track.album || track.name}
+                src={displayTrack.image}
+                alt={displayTrack.album || displayTrack.name}
                 referrerPolicy="no-referrer"
                 className={`w-full h-full object-cover ${
-                  track.nowPlaying ? 'animate-[spin_8s_linear_infinite]' : ''
+                  displayTrack.nowPlaying ? 'animate-[spin_8s_linear_infinite]' : ''
                 }`}
               />
             ) : (
-              <Disc3 size={10} className="text-[#AAAAAA]" />
+              <Disc3 size={10} className={`text-[#AAAAAA] ${isLoading ? 'animate-spin' : ''}`} />
             )}
           </div>
           <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
             <span className="text-[11px] font-semibold text-white truncate leading-none">
-              {track.name}
+              {displayTrack.name}
             </span>
             <span className="text-[10px] text-[#AAAAAA] truncate font-normal leading-none shrink-0 max-w-[100px]">
-              · {track.artist}
+              · {displayTrack.artist}
             </span>
           </div>
-          {track.nowPlaying ? (
+          {displayTrack.nowPlaying ? (
             <div className="flex items-end gap-[1px] h-2 w-2 shrink-0">
               <span className="w-[1.5px] rounded-full animate-music-bar-1" style={{ backgroundColor: 'var(--accent)' }} />
               <span className="w-[1.5px] rounded-full animate-music-bar-2" style={{ backgroundColor: 'var(--accent)' }} />
@@ -184,7 +261,7 @@ export default function LastFmCapsule() {
             </div>
           ) : (
             <span className="font-mono text-[8.5px] text-[#888888] uppercase tracking-wider">
-              music
+              {isLoading ? 'sync' : track ? 'music' : 'last.fm'}
             </span>
           )}
         </a>
