@@ -154,12 +154,6 @@ export default function SidebarNavigation({
 
           <div className="space-y-1.5 pt-1.5 border-t border-[#181818]">
             <button
-              onClick={() => scrollTo('public')}
-              className="block text-left text-[#AAAAAA] hover:text-white transition-colors cursor-pointer"
-            >
-              x thoughts
-            </button>
-            <button
               onClick={onOpenNoteModal}
               className="block text-left text-[#AAAAAA] hover:text-white transition-colors cursor-pointer"
               onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent)')}
