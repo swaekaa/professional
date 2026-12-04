@@ -9,7 +9,7 @@ export const personal = {
   initials: "EK",
   title: "Software Engineer · Multi-Agent RAG & Distributed Systems",
   tagline: "Final-Year Computer Science @ Manipal University Jaipur · Ex-ASE Intern @ Accenture · Available for Internships & Full-Time Roles Jan 2027",
-  location: "Jaipur & Bangalore, India",
+  location: "Thane, India",
   email: "sawariaekaansh@gmail.com",
   phone: "8108700827",
   availability: "Available for Internships & Full-Time Roles · Starting January 2027",
@@ -26,11 +26,11 @@ export const personal = {
   linkedin: "https://www.linkedin.com/in/sawaria-ekaansh/",
   resume: "/resume.pdf",
   bioHeadline: "Final-Year Computer Science @ Manipal University Jaipur",
-  subHeadline: "Ex-ASE Intern @ Accenture · Open for Jan 2027 Internships & Full-Time Roles · Jaipur & Bangalore, India",
+  subHeadline: "Ex-ASE Intern @ Accenture · Open for Jan 2027 Internships & Full-Time Roles · Thane, India",
   bioParagraphs: [
     "Final-year Computer Science undergraduate at Manipal University Jaipur, having previously interned at Accenture as an Associate Software Engineering Intern. I specialize in multi-agent orchestration, deterministic retrieval architectures, and scalable backend engineering.",
     "Outside of engineering, I enjoy playing and watching sports, music, and films.",
-    "Available for Software Engineering internships and full-time roles starting January 2027 (Jaipur, Bangalore, or Remote)."
+    "Available for Software Engineering internships and full-time roles starting January 2027 (Thane or Remote)."
   ],
   interests: [
     "Agentic AI & Multi-Agent Orchestration",
