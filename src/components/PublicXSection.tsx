@@ -1,127 +1,189 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { XIcon } from './Icons';
 import { personal, xPosts } from '../data/portfolio';
 
-type Post = (typeof xPosts)[0];
+type Post = (typeof xPosts)[0] & { timestamp?: number };
+
+const CACHE_KEY = `x_live_feed_v1_${personal.xHandle.replace('@', '')}`;
+
+function decodeHtmlDescription(html: string): string {
+  const normalized = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<p[^>]*>/gi, '');
+
+  const doc = new DOMParser().parseFromString(normalized, 'text/html');
+  // Remove image-only anchor wrappers injected by FxTwitter RSS
+  doc.querySelectorAll('a').forEach((a) => {
+    if (a.querySelector('img') && !a.textContent?.trim()) {
+      a.remove();
+    }
+  });
+  return (doc.body.textContent || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function loadCachedFeed(): { posts?: Post[]; avatar?: string; bio?: string } | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.posts) && parsed.posts.length > 0) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
 
 export default function PublicXSection() {
-  const [posts, setPosts] = useState<Post[]>(xPosts.slice(0, 3));
-  const [avatar, setAvatar] = useState<string>(personal.avatar);
-  const [bio, setBio] = useState<string>(personal.xBio);
+  const cleanHandle = personal.xHandle.replace('@', '');
+  const initialCache = loadCachedFeed();
 
-  // Automatically sync the most recent posts & profile info directly from your live X account on page load
+  const [posts, setPosts] = useState<Post[]>(initialCache?.posts || xPosts.slice(0, 3));
+  const [avatar, setAvatar] = useState<string>(initialCache?.avatar || personal.avatar);
+  const [bio, setBio] = useState<string>(initialCache?.bio || personal.xBio);
+  const [isSyncing, setIsSyncing] = useState<boolean>(!initialCache?.posts);
+
+  const syncLiveFeed = useCallback(async (isCancelled: () => boolean) => {
+    const feedPromise = (async () => {
+      const feedRes = await fetch(`https://fxtwitter.com/${cleanHandle}/feed.xml`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!feedRes.ok) return null;
+
+      const xmlText = await feedRes.text();
+      const xmlDoc = new DOMParser().parseFromString(xmlText, 'text/xml');
+      const channelAvatar = xmlDoc.querySelector('channel > image > url')?.textContent?.trim();
+      const items = Array.from(xmlDoc.querySelectorAll('channel > item'));
+
+      const parsedPosts: Post[] = items.map((item, idx) => {
+        const link = item.querySelector('link')?.textContent?.trim() || personal.x;
+        const pubDate = item.querySelector('pubDate')?.textContent?.trim() || '';
+        const desc = item.querySelector('description')?.textContent || '';
+        const text = decodeHtmlDescription(desc);
+
+        const timestamp = pubDate ? new Date(pubDate).getTime() : 0;
+        let formattedDate = 'Recent';
+        if (pubDate && !Number.isNaN(timestamp) && timestamp > 0) {
+          formattedDate = new Date(timestamp).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+          });
+        }
+
+        return {
+          id: `live-x-${link.split('/').pop() || idx}`,
+          timestamp: Number.isNaN(timestamp) ? 0 : timestamp,
+          date: formattedDate,
+          handle: personal.xHandle,
+          author: personal.name,
+          avatar: channelAvatar || personal.avatar,
+          text,
+          url: link,
+        };
+      });
+
+      parsedPosts.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      const top3 = parsedPosts.filter((p) => p.text.length > 0).slice(0, 3);
+      return { top3, channelAvatar };
+    })();
+
+    const userPromise = (async () => {
+      const userRes = await fetch(`https://api.fxtwitter.com/${cleanHandle}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!userRes.ok) return null;
+      const userData = await userRes.json();
+      return userData?.user || null;
+    })();
+
+    const [feedResult, userResult] = await Promise.allSettled([feedPromise, userPromise]);
+    if (isCancelled()) return;
+
+    let nextPosts: Post[] | undefined;
+    let nextAvatar: string | undefined;
+    let nextBio: string | undefined;
+
+    if (feedResult.status === 'fulfilled' && feedResult.value) {
+      const { top3, channelAvatar } = feedResult.value;
+      if (top3.length > 0) {
+        nextPosts = top3;
+        setPosts(top3);
+      }
+      if (channelAvatar) {
+        nextAvatar = channelAvatar;
+        setAvatar(channelAvatar);
+      }
+    }
+
+    if (userResult.status === 'fulfilled' && userResult.value) {
+      const user = userResult.value;
+      if (user.description) {
+        const remoteBio: string = user.description;
+        const isSelfDeprecating =
+          remoteBio.toLowerCase().includes('very avg') ||
+          remoteBio.toLowerCase().includes('avg comp science');
+        if (!isSelfDeprecating) {
+          nextBio = remoteBio;
+          setBio(remoteBio);
+        }
+      }
+      if (user.avatar_url) {
+        const highRes = user.avatar_url.replace('_normal', '_400x400');
+        nextAvatar = highRes;
+        setAvatar(highRes);
+      }
+    }
+
+    setIsSyncing(false);
+
+    if (nextPosts || nextAvatar || nextBio) {
+      try {
+        const prev = loadCachedFeed() || {};
+        localStorage.setItem(
+          CACHE_KEY,
+          JSON.stringify({
+            posts: nextPosts || prev.posts,
+            avatar: nextAvatar || prev.avatar,
+            bio: nextBio || prev.bio,
+            updatedAt: Date.now(),
+          })
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [cleanHandle]);
+
+  // Sync on mount, on tab focus, and every 2 minutes so new posts show up automatically
   useEffect(() => {
     let cancelled = false;
-    const cleanHandle = personal.xHandle.replace('@', '');
+    const isCancelled = () => cancelled;
 
-    const syncLiveFeed = async () => {
-      try {
-        // 1. Fetch live RSS feed from CORS-enabled FxTwitter mirror
-        const feedRes = await fetch(`https://fxtwitter.com/${cleanHandle}/feed.xml`, {
-          signal: AbortSignal.timeout(6000),
-        });
+    syncLiveFeed(isCancelled);
 
-        if (feedRes.ok) {
-          const xml = await feedRes.text();
-          const rawItems = xml.split('<item>').slice(1);
-
-          if (rawItems.length > 0) {
-            const parsedPosts = rawItems.map((item, idx) => {
-              const linkMatch = item.match(/<link>([\s\S]*?)<\/link>/);
-              const dateMatch = item.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
-              const descMatch =
-                item.match(/<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>/) ||
-                item.match(/<description>([\s\S]*?)<\/description>/);
-
-              let text = '';
-              if (descMatch) {
-                text = descMatch[1]
-                  .replace(/<br\s*\/?>/gi, '\n')
-                  .replace(/<p>/gi, '')
-                  .replace(/<\/p>/gi, '\n')
-                  .replace(/&apos;/g, "'")
-                  .replace(/&quot;/g, '"')
-                  .replace(/&amp;/g, '&')
-                  .replace(/<[^>]+>/g, '')
-                  .replace(/\n{3,}/g, '\n\n')
-                  .trim();
-              }
-
-              const timestamp = dateMatch ? new Date(dateMatch[1]).getTime() : 0;
-              let formattedDate = 'Recent';
-              if (dateMatch) {
-                try {
-                  const d = new Date(dateMatch[1]);
-                  formattedDate = d.toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                  });
-                } catch {
-                  formattedDate = 'Recent';
-                }
-              }
-
-              return {
-                id: `live-x-post-${idx}`,
-                timestamp,
-                date: formattedDate,
-                handle: personal.xHandle,
-                author: personal.name,
-                avatar: avatar || personal.avatar,
-                text: text || '',
-                url: linkMatch ? linkMatch[1].trim() : personal.x,
-              };
-            });
-
-            // Sort descending by timestamp so newest post is always at index 0
-            parsedPosts.sort((a, b) => b.timestamp - a.timestamp);
-            const top3 = parsedPosts.filter((p) => p.text.length > 0).slice(0, 3);
-
-            if (!cancelled && top3.length > 0) {
-              setPosts(top3);
-            }
-          }
-        }
-      } catch {
-        // Silently use bundled static backup posts
-      }
-
-      // 2. Fetch live profile info (avatar and bio updates)
-      try {
-        const userRes = await fetch(`https://api.fxtwitter.com/${cleanHandle}`, {
-          signal: AbortSignal.timeout(5000),
-        });
-        if (userRes.ok) {
-          const userData = await userRes.json();
-          if (!cancelled && userData?.user) {
-            // Reframe bio: filter out any self-deprecating text from older embeds
-            if (userData.user.description) {
-              const remoteBio = userData.user.description;
-              const isSelfDeprecating =
-                remoteBio.toLowerCase().includes('very avg') ||
-                remoteBio.toLowerCase().includes('avg comp science');
-              if (!isSelfDeprecating) {
-                setBio(remoteBio);
-              }
-            }
-            if (userData.user.avatar_url) {
-              const highRes = userData.user.avatar_url.replace('_normal', '_400x400');
-              setAvatar(highRes);
-            }
-          }
-        }
-      } catch {
-        // Keep bundled profile photo & bio
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncLiveFeed(isCancelled);
       }
     };
 
-    syncLiveFeed();
+    const interval = window.setInterval(() => syncLiveFeed(isCancelled), 120000);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [personal.xHandle, personal.name, personal.x, personal.avatar, avatar]);
+  }, [syncLiveFeed]);
 
   return (
     <section id="public" className="py-10 border-b border-[#181818] animate-fade-in scroll-mt-16">
@@ -180,7 +242,23 @@ export default function PublicXSection() {
 
       {/* Curated Feed of Most Recent 3 Posts (No Metrics) */}
       <div className="space-y-4">
-        {posts.map((post) => (
+        {isSyncing
+          ? [0, 1, 2].map((skeletonIdx) => (
+              <div
+                key={`x-skeleton-${skeletonIdx}`}
+                className="bg-[#080808] border border-[#1A1A1A] rounded-xl p-4 sm:p-5 space-y-3 animate-pulse"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-[#181818]" />
+                  <div className="h-3.5 w-40 rounded bg-[#181818]" />
+                </div>
+                <div className="space-y-2 pl-0 sm:pl-10">
+                  <div className="h-3.5 w-full rounded bg-[#141414]" />
+                  <div className="h-3.5 w-4/5 rounded bg-[#141414]" />
+                </div>
+              </div>
+            ))
+          : posts.map((post) => (
           <article
             key={post.id}
             className="bg-[#080808] border border-[#1A1A1A] hover:border-[#282828] rounded-xl p-4 sm:p-5 transition-all duration-200"
@@ -239,8 +317,8 @@ export default function PublicXSection() {
                 <ArrowUpRight size={12} />
               </a>
             </div>
-          </article>
-        ))}
+            </article>
+          ))}
       </div>
     </section>
   );

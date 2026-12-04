@@ -370,31 +370,31 @@ export const research = [
 
 export const xPosts = [
   {
-    id: "post-krpo-eval",
-    date: "Oct 29",
+    id: "post-2128752140055154853",
+    date: "Dec 4",
     handle: "@swaaeka",
     author: "Ekaansh Sawaria",
     avatar: "/images/profile-x.jpg",
-    text: "My biggest takeaway from KRPO so far:\n\nA reward curve improving doesn't automatically mean the driving policy is improving.\n\nYou need independent evaluation, collision counts, lap validity, and replay inspection.",
-    url: "https://x.com/swaaeka/status/2115843601829945501"
+    text: "got my github wrapped. gotta focus more on graphs and dp tho",
+    url: "https://x.com/swaaeka/status/2128752140055154853"
   },
   {
-    id: "post-krpo-replay",
-    date: "Oct 29",
+    id: "post-2128722013522931942",
+    date: "Dec 4",
     handle: "@swaaeka",
     author: "Ekaansh Sawaria",
     avatar: "/images/profile-x.jpg",
-    text: "replay was designed as part of the evaluation pipeline.\n\npython simulation runs into JSON containing position, heading, wheel velocities, steering, and boost state.\n\nThree.js scene can then visualize the run.\n\nThis connects numerical benchmarks with the actual driving behavior.",
-    url: "https://x.com/swaaeka/status/2115841958455464316"
+    text: "5/ Bonus: saturate(165%) on the glass blur made the neon blue and yellow halftone glow and washed out the body text. Dropping it to saturate(110%) and deepening the tint fixed readability and kept the depth.",
+    url: "https://x.com/swaaeka/status/2128722013522931942"
   },
   {
-    id: "post-krpo-reward",
-    date: "Oct 29",
+    id: "post-2128722010171686953",
+    date: "Dec 4",
     handle: "@swaaeka",
     author: "Ekaansh Sawaria",
     avatar: "/images/profile-x.jpg",
-    text: "hardest parts of RL racing is reward design.\n\nreward speed and progress too aggressively, the agent can learn to optimize the score rather than drive cleanly.\n\nit combines progress, velocity, boost usage, racing-line behavior, proximity, deviation, collisions, and lap completion.",
-    url: "https://x.com/swaaeka/status/2115839417055379574"
+    text: "4/ 3) Recharts charts stayed blank until I hovered them inside the dark glass containers. Setting isAnimationActive={false} makes them draw on mount.",
+    url: "https://x.com/swaaeka/status/2128722010171686953"
   }
 ];
 
