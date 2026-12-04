@@ -50,7 +50,7 @@ export default function HeroSection() {
           </p>
 
           <p className="text-[#D4D4D4]">
-            Actively seeking Software Engineering internships and full-time roles starting <strong className="text-white font-bold">January 2027</strong> in Thane or remote.
+            Actively seeking Software Engineering internships and full-time roles starting <strong className="text-white font-bold">January 2027</strong> across Pan-India or remote.
           </p>
         </div>
 

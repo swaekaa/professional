@@ -11,6 +11,7 @@ const navItems = [
   { id: 'leetcode', label: 'leetcode' },
   { id: 'toolkit', label: 'toolkit' },
   { id: 'certifications', label: 'certifications' },
+  { id: 'education', label: 'education' },
   { id: 'journey', label: 'journey' },
   { id: 'public', label: 'x · public' },
   { id: 'contact', label: 'contact' },

@@ -30,7 +30,7 @@ export const personal = {
   bioParagraphs: [
     "Final-year Computer Science undergraduate at Manipal University Jaipur, having previously interned at Accenture as an Associate Software Engineering Intern. I specialize in multi-agent orchestration, deterministic retrieval architectures, and scalable backend engineering.",
     "Outside of engineering, I enjoy playing and watching sports, music, and films.",
-    "Available for Software Engineering internships and full-time roles starting January 2027 (Thane or Remote)."
+    "Available for Software Engineering internships and full-time roles starting January 2027 (Pan-India or Remote)."
   ],
   interests: [
     "Agentic AI & Multi-Agent Orchestration",
@@ -194,11 +194,11 @@ export const projects = [
     problem:
       "Connecting probabilistic LLMs directly to payment rails causes unpredictable financial liabilities, hallucinations, and contract violations in commercial transactions.",
     hardestDecision:
-      "Separating LLM reasoning from payment authorization: Buyer and Merchant LLM agents (LangGraph & GPT-4o) negotiate terms dynamically, but authorization is strictly handed off to an immutable deterministic state machine and margin math engine before any Razorpay order API is invoked.",
+      "Separating LLM reasoning from payment authorization: Buyer and Merchant LLM agents (LangGraph & GPT-4.1 mini) negotiate terms dynamically, but authorization is strictly handed off to an immutable deterministic state machine and margin math engine before any Razorpay order API is invoked.",
     results:
       "Tested across 50+ multi-round agent haggling sessions under adversarial prompt injection with 100% adherence to merchant margin boundaries (zero below-floor discount leakage); automated Razorpay payment link generation and webhook reconciliation.",
     architecture:
-      "Strict architectural separation: 'LLMs propose. Deterministic systems decide.' Buyer and Merchant agents (LangGraph and GPT-4o) negotiate in multi-round loops. Once consensus is reached, the Agreement Engine validates terms against merchant margin floors and discount caps before invoking Razorpay programmatic order creation.",
+      "Strict architectural separation: 'LLMs propose. Deterministic systems decide.' Buyer and Merchant agents (LangGraph and GPT-4.1 mini) negotiate in multi-round loops. Once consensus is reached, the Agreement Engine validates terms against merchant margin floors and discount caps before invoking Razorpay programmatic order creation.",
     highlights: [
       "Strict separation of LLM negotiation from deterministic payment execution",
       "Multi-round autonomous B2B haggling over price, volume, delivery SLA, and warranty",
@@ -206,7 +206,7 @@ export const projects = [
       "Razorpay programmatic payment settlement integration with automatic payment link generation and webhook reconciliation",
       "Cryptographically verifiable audit trails stored in PostgreSQL with SQLAlchemy ORM"
     ],
-    technologies: ["PYTHON 3.11", "FASTAPI", "LANGGRAPH", "GPT-4O", "POSTGRESQL", "SQLALCHEMY", "RAZORPAY API", "REACT"],
+    technologies: ["PYTHON 3.11", "FASTAPI", "LANGGRAPH", "GPT-4.1 MINI", "POSTGRESQL", "SQLALCHEMY", "RAZORPAY API", "REACT"],
     challenges:
       "Guaranteeing structured negotiation outputs across multi-round agent turns while preventing adversarial prompt-injection attacks from overriding merchant minimum price bounds.",
     github: "https://github.com/swaekaa/NEXORA",
