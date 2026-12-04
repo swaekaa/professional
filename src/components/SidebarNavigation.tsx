@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Menu, X } from 'lucide-react';
 import { useTheme, ACCENT_COLORS } from '../context/ThemeContext';
 
@@ -23,6 +23,7 @@ export default function SidebarNavigation({
 }) {
   const [activeSection, setActiveSection] = useState('about');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileHeaderRef = useRef<HTMLElement>(null);
   const { accent, setAccentColor } = useTheme();
 
   // Scroll spy to accurately highlight active section as user scrolls
@@ -56,15 +57,19 @@ export default function SidebarNavigation({
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false);
     const el = document.getElementById(id);
-    if (el) {
-      const isMobile = window.innerWidth < 768;
-      if (isMobile) {
-        const yOffset = -56;
-        const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
-        window.scrollTo({ top: y, behavior: 'smooth' });
-      } else {
-        el.scrollIntoView({ behavior: 'smooth' });
+    if (!el) return;
+
+    const isMobile = window.innerWidth < 768;
+    if (isMobile) {
+      if (id === 'about') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
       }
+      const headerHeight = mobileHeaderRef.current?.getBoundingClientRect().height ?? 52;
+      const targetY = Math.max(0, window.scrollY + el.getBoundingClientRect().top - headerHeight - 12);
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    } else {
+      el.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
@@ -165,8 +170,20 @@ export default function SidebarNavigation({
         </div>
       </aside>
 
+      {/* Mobile Menu Backdrop Overlay (outside <header> so backdrop-blur doesn't trap fixed positioning) */}
+      {mobileMenuOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-30 bg-black/40"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Mobile Sticky Top Navigation with Compact Full-Section Menu */}
-      <header className="md:hidden sticky top-0 left-0 right-0 z-40 bg-[#050505]/95 backdrop-blur-md border-b border-[#181818] px-4 py-2.5">
+      <header
+        ref={mobileHeaderRef}
+        className="md:hidden sticky top-0 left-0 right-0 z-40 bg-[#050505]/95 backdrop-blur-md border-b border-[#181818] px-4 py-2.5"
+      >
         <div className="flex items-center justify-between">
           <a
             href="#about"
@@ -197,6 +214,7 @@ export default function SidebarNavigation({
 
             {/* Menu Toggle Button */}
             <button
+              type="button"
               onClick={() => setMobileMenuOpen((open) => !open)}
               className="btn-cyber-pop p-1.5 rounded-md bg-[#111111] border border-[#262626] text-white font-mono text-[11px] flex items-center gap-1 cursor-pointer"
               aria-expanded={mobileMenuOpen}
@@ -208,10 +226,10 @@ export default function SidebarNavigation({
           </div>
         </div>
 
-        {/* Mobile Full Dropdown Menu — Modern Rounded Panel */}
+        {/* Mobile Full Dropdown Menu — Floating Overlay (never shifts page layout) */}
         {mobileMenuOpen && (
           <nav
-            className="mt-2.5 p-3 rounded-2xl bg-[#0A0A0A]/95 border border-[#202020] shadow-2xl backdrop-blur-xl animate-fade-in space-y-2.5"
+            className="absolute top-full left-0 right-0 z-50 mt-2 p-3 rounded-2xl bg-[#0A0A0A]/98 border border-[#242424] shadow-2xl backdrop-blur-xl animate-fade-in space-y-2.5 max-h-[calc(100vh-5rem)] overflow-y-auto"
             aria-label="Mobile navigation links"
           >
             <div className="grid grid-cols-2 gap-1.5 pb-1">
@@ -219,6 +237,7 @@ export default function SidebarNavigation({
                 const isActive = activeSection === item.id;
                 return (
                   <button
+                    type="button"
                     key={item.id}
                     onClick={() => scrollTo(item.id)}
                     className={`flex items-center gap-2 px-3 py-2 rounded-xl font-mono text-[12px] text-left transition-all duration-200 cursor-pointer border ${
@@ -241,6 +260,7 @@ export default function SidebarNavigation({
 
             <div className="pt-2 border-t border-[#181818] flex items-center justify-between text-[11px] font-mono text-[#888888] px-1">
               <button
+                type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   onOpenNoteModal();
