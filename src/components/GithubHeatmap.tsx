@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ArrowUpRight, GitCommit, GitBranch, Terminal, Flame } from 'lucide-react';
+import { ArrowUpRight, GitCommit, GitBranch, Terminal } from 'lucide-react';
 import { ActivityHeatmap, type HeatDay } from '@/components/ui/activity-heatmap';
 import { useTheme } from '../context/ThemeContext';
 import { personal, githubStats } from '../data/portfolio';
@@ -10,7 +10,6 @@ export default function GithubHeatmap() {
   const [data, setData] = useState<HeatDay[]>(initialContributions.contributions);
   const [totalContributions, setTotalContributions] = useState(githubStats.totalContributions);
   const [publicRepos, setPublicRepos] = useState(githubStats.publicRepos);
-  const [currentStreak, setCurrentStreak] = useState(githubStats.currentStreak);
   const [isLoading, setIsLoading] = useState(true);
 
   // Live update in background from GitHub contributions API for account @swaekaa
@@ -41,18 +40,6 @@ export default function GithubHeatmap() {
                 value: c.count,
               }));
               setData(mapped);
-
-              let streakCount = 0;
-              for (let i = json.contributions.length - 1; i >= 0; i--) {
-                if (json.contributions[i].count > 0) {
-                  streakCount++;
-                } else if (streakCount > 0) {
-                  break;
-                }
-              }
-              if (streakCount > 0) {
-                setCurrentStreak(`${streakCount} days`);
-              }
             }
           }
         }
@@ -97,8 +84,8 @@ export default function GithubHeatmap() {
         </a>
       </div>
 
-      {/* GitHub Real Metrics Grid — 3 Clean Balanced Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-4">
+      {/* GitHub Real Metrics Grid — 2 Clean Balanced Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-4">
         <div data-gh-stat="contributions" className="bg-[#090909] border border-[#1A1A1A] hover:border-[#282828] rounded-xl p-4 flex flex-col justify-between h-[100px] transition-all duration-200">
           <div className="flex items-center gap-2 text-[11px] font-mono text-[#888888] uppercase tracking-wider font-semibold">
             <GitCommit size={14} style={{ color: 'var(--accent)' }} />
@@ -127,21 +114,6 @@ export default function GithubHeatmap() {
             </div>
           )}
           <span className="text-[11px] font-mono text-[#666666]">authored & active</span>
-        </div>
-
-        <div data-gh-stat="streak" className="bg-[#090909] border border-[#1A1A1A] hover:border-[#282828] rounded-xl p-4 flex flex-col justify-between h-[100px] transition-all duration-200">
-          <div className="flex items-center gap-2 text-[11px] font-mono text-[#888888] uppercase tracking-wider font-semibold">
-            <Flame size={14} className="text-amber-500" />
-            <span>Active Streak</span>
-          </div>
-          {isLoading ? (
-            <div className="h-7 w-24 bg-[#161616] rounded animate-pulse" />
-          ) : (
-            <div className="text-[26px] font-mono font-bold text-white leading-none tracking-tight animate-fade-in">
-              {currentStreak}
-            </div>
-          )}
-          <span className="text-[11px] font-mono text-[#666666]">continuous cadence</span>
         </div>
       </div>
 

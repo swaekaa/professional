@@ -12,7 +12,7 @@ export const personal = {
   location: "Thane, India",
   email: "sawariaekaansh@gmail.com",
   phone: "8108700827",
-  availability: "Available for Internships & Full-Time Roles · Starting January 2027",
+  availability: "Available for Internships & Full-Time Roles · Starting January 2027 · Open to Relocate",
   github: "https://github.com/swaekaa",
   githubUsername: "swaekaa",
   leetcode: "https://leetcode.com/u/meanturtle/",
@@ -30,7 +30,7 @@ export const personal = {
   bioParagraphs: [
     "Final-year Computer Science undergraduate at Manipal University Jaipur, having previously interned at Accenture as an Associate Software Engineering Intern. I specialize in multi-agent orchestration, deterministic retrieval architectures, and scalable backend engineering.",
     "Outside of engineering, I enjoy playing and watching sports, music, and films.",
-    "Available for Software Engineering internships and full-time roles starting January 2027 (Pan-India or Remote)."
+    "Available for Software Engineering internships and full-time roles starting January 2027 (Pan-India or Remote, open to relocate)."
   ],
   interests: [
     "Agentic AI & Multi-Agent Orchestration",
@@ -304,7 +304,7 @@ export const projects = [
     challenges:
       "Achieving sub-16ms off-screen canvas pixel ingestion and dynamic Three.js texture re-binding without causing GPU frame drops during active gameplay.",
     github: "https://github.com/swaekaa/klustor",
-    demo: "",
+    demo: "https://klustor.vercel.app/",
     gif: "/images/projects/klustor_game_start.gif",
     gifCaption: "Live Game Start: 3D Vice Coast Circuit start grid and arcade racing engine in Three.js"
   }

@@ -33,7 +33,7 @@ export default function HeroSection() {
               <span className="text-[#444444] hidden sm:inline">·</span>
               <span className="flex items-center gap-1 text-[#CCCCCC]">
                 <Calendar size={11} style={{ color: 'var(--accent)' }} />
-                <span>Internships & Full-Time · Jan 2027</span>
+                <span>Internships & Full-Time · Jan 2027 · Open to Relocate</span>
               </span>
             </div>
           </div>
@@ -50,7 +50,7 @@ export default function HeroSection() {
           </p>
 
           <p className="text-[#D4D4D4]">
-            Actively seeking Software Engineering internships and full-time roles starting <strong className="text-white font-bold">January 2027</strong> across Pan-India or remote.
+            Actively seeking Software Engineering internships and full-time roles starting <strong className="text-white font-bold">January 2027</strong> across Pan-India or remote (open to relocate).
           </p>
         </div>
 
